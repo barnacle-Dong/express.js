@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>투두리스트</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>📝To-Do List</h1>
+    <div class="input-group">
+      <input type="text" id="todo-input" placeholder="할 일을 입력하세요">
+      <div class="date-group">
+        <label for="due-date-input">마감 기한: </label>
+        <input type="date" id="due-date-input">
+      </div>
+      <button onclick="addTodo()">추가</button>
+    </div>
+    <ul id="todo-list"></ul>
+  </div>
+
+  <script>
+    async function fetchTodos() {
+      const res = await fetch('/api/todos');
+      const todos = await res.json();
+      const list = document.getElementById('todo-list');
+      list.innerHTML = '';
+      todos.forEach(todo => {
+        const li = document.createElement('li');
+        
+        const contentSpan = document.createElement('span');
+        contentSpan.textContent = `${todo.text} (마감 기한: ${todo.dueDate || '미정'})`;
+        if (todo.completed) {
+          contentSpan.classList.add('completed');
+        }
+
+        const controlsDiv = document.createElement('div');
+        controlsDiv.style.display = 'flex';
+        controlsDiv.style.gap = '5px';
+        
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = todo.completed;
+        checkbox.onclick = () => toggleComplete(todo.id, !todo.completed);
+        
+        const editButton = document.createElement('button');
+        editButton.textContent = '수정';
+        editButton.onclick = () => editTodo(todo.id, todo.text, todo.dueDate);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.textContent = '삭제';
+        deleteButton.onclick = () => deleteTodo(todo.id);
+
+        controlsDiv.appendChild(checkbox);
+        controlsDiv.appendChild(editButton);
+        controlsDiv.appendChild(deleteButton);
+        
+        li.appendChild(contentSpan);
+        li.appendChild(controlsDiv);
+        
+        list.appendChild(li);
+      });
+    }
+
+    async function addTodo() {
+      const input = document.getElementById('todo-input');
+      const dueDateInput = document.getElementById('due-date-input');
+      const text = input.value.trim();
+      const dueDate = dueDateInput.value;
+      if (!text) return;
+      await fetch('/api/todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, dueDate })
+      });
+      input.value = '';
+      dueDateInput.value = '';
+      fetchTodos();
+    }
+
+    async function editTodo(id, currentText, currentDueDate) {
+      const newText = prompt('새로운 할 일을 입력하세요:', currentText);
+      if (newText === null || newText.trim() === '') {
+        return;
+      }
+      const newDueDate = prompt('새로운 마감 기한을 입력하세요 (YYYY-MM-DD):', currentDueDate);
+      
+      await fetch(`/api/todos/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: newText, dueDate: newDueDate })
+      });
+      fetchTodos();
+    }
+    
+    async function toggleComplete(id, completed) {
+      await fetch(`/api/todos/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed })
+      });
+      fetchTodos();
+    }
+
+    async function deleteTodo(id) {
+      await fetch(`/api/todos/${id}`, { method: 'DELETE' });
+      fetchTodos();
+    }
+
+    fetchTodos();
+  </script>
+</body>
+</html>
